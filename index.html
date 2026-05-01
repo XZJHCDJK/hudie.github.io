@@ -1,0 +1,902 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>爱心小蝴蝶</title>
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at top, rgba(255, 182, 193, 0.08), transparent 36%),
+        radial-gradient(circle at bottom, rgba(255, 255, 255, 0.05), transparent 30%),
+        #04050c;
+      font-family: "Segoe UI", sans-serif;
+    }
+
+    canvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      cursor: pointer;
+    }
+
+    .love-notes {
+      position: fixed;
+      inset: 0;
+      overflow: hidden;
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    .love-note {
+      position: absolute;
+      padding: 4px 8px;
+      border: 1px solid rgba(255, 230, 244, 0.22);
+      border-radius: 999px;
+      color: rgba(255, 244, 250, 0.86);
+      background: rgba(255, 206, 230, 0.06);
+      box-shadow:
+        0 0 18px rgba(255, 170, 214, 0.12),
+        inset 0 0 12px rgba(255, 255, 255, 0.04);
+      backdrop-filter: blur(10px);
+      font-size: 10px;
+      line-height: 1;
+      letter-spacing: 0.04em;
+      white-space: nowrap;
+      opacity: 0;
+      transform: translate3d(0, 0, 0) scale(0.92);
+      animation: noteFloat var(--duration, 10s) ease-in-out infinite;
+      animation-delay: var(--delay, 0s);
+    }
+
+    .love-note.tiny {
+      font-size: 9px;
+      padding: 3px 7px;
+      color: rgba(255, 240, 248, 0.72);
+      background: rgba(255, 206, 230, 0.04);
+    }
+
+    .love-note.glow {
+      border-color: rgba(255, 234, 244, 0.28);
+      box-shadow:
+        0 0 24px rgba(255, 170, 214, 0.18),
+        inset 0 0 14px rgba(255, 255, 255, 0.05);
+    }
+
+    @keyframes noteFloat {
+      0% {
+        opacity: 0;
+        transform: translate3d(0, 12px, 0) scale(0.88);
+      }
+
+      12%,
+      78% {
+        opacity: var(--alpha, 0.82);
+      }
+
+      50% {
+        transform: translate3d(var(--drift-x, 0px), var(--drift-y, -18px), 0) scale(1);
+      }
+
+      100% {
+        opacity: 0;
+        transform: translate3d(calc(var(--drift-x, 0px) * 1.2), calc(var(--drift-y, -18px) - 12px), 0) scale(1.03);
+      }
+    }
+
+    .hero-copy {
+      position: fixed;
+      left: 50%;
+      top: 11%;
+      transform: translateX(-50%);
+      z-index: 3;
+      width: min(88vw, 720px);
+      text-align: center;
+      pointer-events: none;
+    }
+
+    .hero-kicker {
+      margin-bottom: 10px;
+      color: rgba(255, 225, 238, 0.72);
+      font-size: 12px;
+      letter-spacing: 0.38em;
+      text-transform: uppercase;
+    }
+
+    .hero-title {
+      margin: 0;
+      color: rgba(255, 248, 252, 0.97);
+      text-shadow:
+        0 0 24px rgba(255, 195, 220, 0.2),
+        0 0 56px rgba(255, 255, 255, 0.1);
+      font-size: clamp(28px, 5vw, 54px);
+      font-weight: 500;
+      letter-spacing: 0.08em;
+      animation: titleBreath 5.6s ease-in-out infinite;
+    }
+
+    .hero-subtitle {
+      margin-top: 12px;
+      color: rgba(255, 236, 246, 0.78);
+      font-size: clamp(12px, 1.6vw, 16px);
+      letter-spacing: 0.12em;
+      animation: subtitleFloat 6.5s ease-in-out infinite;
+    }
+
+    @keyframes titleBreath {
+      0%,
+      100% {
+        opacity: 0.9;
+        transform: translateY(0) scale(0.995);
+      }
+
+      50% {
+        opacity: 1;
+        transform: translateY(-3px) scale(1.01);
+      }
+    }
+
+    @keyframes subtitleFloat {
+      0%,
+      100% {
+        opacity: 0.72;
+        transform: translateY(0);
+      }
+
+      50% {
+        opacity: 1;
+        transform: translateY(-2px);
+      }
+    }
+
+    .tip {
+      position: fixed;
+      left: 50%;
+      bottom: 24px;
+      transform: translateX(-50%);
+      padding: 8px 14px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 999px;
+      color: rgba(255, 255, 255, 0.68);
+      background: rgba(255, 255, 255, 0.04);
+      backdrop-filter: blur(10px);
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      user-select: none;
+      pointer-events: none;
+      text-transform: uppercase;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="scene"></canvas>
+  <div class="love-notes" id="love-notes"></div>
+  <div class="hero-copy">
+    <div class="hero-kicker">Only For You</div>
+    <h1 class="hero-title">遇见你以后</h1>
+    <div class="hero-subtitle">所有心动 都慢慢有了名字</div>
+  </div>
+  <div class="tip">Click To Release More Butterflies</div>
+
+  <script>
+    const canvas = document.getElementById("scene");
+    const ctx = canvas.getContext("2d");
+    const notesLayer = document.getElementById("love-notes");
+    const loveQuotes = [
+      "你在就是心动",
+      "见你就很甜",
+      "今晚月色很温柔",
+      "心跳都偏向你",
+      "你是我的偏爱",
+      "所有浪漫都给你",
+      "喜欢你这件事超认真",
+      "你一笑就发光",
+      "想把温柔都藏给你",
+      "你比晚风还温柔",
+      "我在所有未来里等你",
+      "爱意偷偷长大",
+      "你是我的小宇宙",
+      "怦然心动刚刚好",
+      "和你有关都很美好",
+      "想和你看很多次日落",
+      "你路过了我的心海",
+      "满眼星辰不及你",
+      "你让世界变柔软",
+      "今天也比昨天更喜欢你",
+      "想一直一直偏爱你",
+      "你是心事也是答案",
+      "靠近你就像春天",
+      "有你在就很安心",
+      "你是我的小确幸",
+      "想把银河摘给你",
+      "每秒都在想你",
+      "你是浪漫本身",
+      "我会奔向你",
+      "喜欢你没有保留",
+      "连空气都变甜了",
+      "你值得所有心动",
+      "我把温柔写给你",
+      "你是梦里常驻嘉宾",
+      "我的世界因你发亮",
+      "人间值得因为你",
+      "爱会沿着目光生长",
+      "见到你就开始开心",
+      "你让想念有了形状",
+      "我对你永远有空"
+    ];
+
+    const state = {
+      width: 0,
+      height: 0,
+      dpr: Math.min(window.devicePixelRatio || 1, 2),
+      points: [],
+      butterflies: [],
+      stars: [],
+      motes: [],
+      clickBursts: [],
+      progress: 0,
+      speed: 0.16,
+      lastTime: 0,
+      spawnCarry: 0,
+      burstGlow: 0,
+      hasBursted: false
+    };
+
+    function heartPoint(t, scale) {
+      const x = 16 * Math.pow(Math.sin(t), 3);
+      const y =
+        13 * Math.cos(t) -
+        5 * Math.cos(2 * t) -
+        2 * Math.cos(3 * t) -
+        Math.cos(4 * t);
+
+      return {
+        x: x * scale,
+        y: -y * scale
+      };
+    }
+
+    function buildHeartPoints() {
+      const scale = Math.min(state.width, state.height) * 0.018;
+      const centerX = state.width * 0.5;
+      const centerY = state.height * 0.5;
+      const samples = 820;
+      const points = [];
+
+      for (let i = 0; i <= samples; i += 1) {
+        const t = (Math.PI * 2 * i) / samples;
+        const point = heartPoint(t, scale);
+        points.push({
+          x: centerX + point.x,
+          y: centerY + point.y
+        });
+      }
+
+      state.points = points;
+    }
+
+    function buildAtmosphere() {
+      const starCount = Math.max(60, Math.floor((state.width * state.height) / 18000));
+      const moteCount = Math.max(28, Math.floor((state.width * state.height) / 42000));
+
+      state.stars = Array.from({ length: starCount }, () => ({
+        x: Math.random() * state.width,
+        y: Math.random() * state.height,
+        radius: randomBetween(0.4, 1.8),
+        alpha: randomBetween(0.16, 0.8),
+        speed: randomBetween(0.2, 1),
+        phase: Math.random() * Math.PI * 2
+      }));
+
+      state.motes = Array.from({ length: moteCount }, () => ({
+        x: Math.random() * state.width,
+        y: Math.random() * state.height,
+        radius: randomBetween(24, 76),
+        alpha: randomBetween(0.025, 0.08),
+        driftX: randomBetween(-8, 8),
+        driftY: randomBetween(-18, -4),
+        hue: randomBetween(315, 340),
+        phase: Math.random() * Math.PI * 2
+      }));
+    }
+
+    function resize() {
+      state.dpr = Math.min(window.devicePixelRatio || 1, 2);
+      state.width = window.innerWidth;
+      state.height = window.innerHeight;
+      canvas.width = Math.floor(state.width * state.dpr);
+      canvas.height = Math.floor(state.height * state.dpr);
+      ctx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
+      buildHeartPoints();
+      buildAtmosphere();
+      buildLoveNotes();
+    }
+
+    function randomBetween(min, max) {
+      return min + Math.random() * (max - min);
+    }
+
+    function randomInt(min, max) {
+      return Math.floor(randomBetween(min, max + 1));
+    }
+
+    function placeLoveNote(note, initial = false) {
+      let x = randomBetween(2, 90);
+      let y = randomBetween(4, 90);
+      let attempts = 0;
+
+      while (x > 28 && x < 72 && y > 18 && y < 78 && attempts < 12) {
+        x = randomBetween(2, 90);
+        y = randomBetween(4, 90);
+        attempts += 1;
+      }
+
+      const duration = randomBetween(7.5, 13.5);
+      const delay = initial ? randomBetween(-duration, 0) : 0;
+      const driftX = `${randomBetween(-18, 18).toFixed(1)}px`;
+      const driftY = `${randomBetween(-26, -10).toFixed(1)}px`;
+      const alpha = randomBetween(0.48, 0.86).toFixed(2);
+
+      note.textContent = loveQuotes[randomInt(0, loveQuotes.length - 1)];
+      note.className = `love-note${Math.random() < 0.42 ? " tiny" : ""}${Math.random() < 0.3 ? " glow" : ""}`;
+      note.style.left = `${x}%`;
+      note.style.top = `${y}%`;
+      note.style.setProperty("--duration", `${duration.toFixed(2)}s`);
+      note.style.setProperty("--delay", `${delay.toFixed(2)}s`);
+      note.style.setProperty("--drift-x", driftX);
+      note.style.setProperty("--drift-y", driftY);
+      note.style.setProperty("--alpha", alpha);
+    }
+
+    function buildLoveNotes() {
+      notesLayer.replaceChildren();
+      const count = Math.max(52, Math.floor((state.width * state.height) / 18000));
+
+      for (let i = 0; i < count; i += 1) {
+        const note = document.createElement("div");
+        note.className = "love-note";
+        placeLoveNote(note, true);
+        note.addEventListener("animationiteration", () => {
+          placeLoveNote(note, false);
+        });
+        notesLayer.appendChild(note);
+      }
+    }
+
+    function spawnButterfly(anchor) {
+      const angle = Math.atan2(anchor.y - state.height * 0.5, anchor.x - state.width * 0.5);
+      const drift = angle + randomBetween(-1.05, 1.05);
+      const speed = randomBetween(28, 84);
+      const size = randomBetween(5.5, 13.8);
+
+      state.butterflies.push({
+        x: anchor.x + randomBetween(-4, 4),
+        y: anchor.y + randomBetween(-4, 4),
+        vx: Math.cos(drift) * speed,
+        vy: Math.sin(drift) * speed - randomBetween(24, 56),
+        life: randomBetween(2.2, 3.8),
+        maxLife: 0,
+        size,
+        flapOffset: Math.random() * Math.PI * 2,
+        rotation: drift,
+        hue: randomBetween(320, 345),
+        glow: randomBetween(16, 30),
+        sparkle: Math.random() * Math.PI * 2,
+        trail: []
+      });
+
+      state.butterflies[state.butterflies.length - 1].maxLife =
+        state.butterflies[state.butterflies.length - 1].life;
+    }
+
+    function createBurstButterfly(x, y, angle, speedScale = 1) {
+      const speed = randomBetween(58, 138) * speedScale;
+      const size = randomBetween(6.5, 14.5);
+
+      state.butterflies.push({
+        x: x + randomBetween(-6, 6),
+        y: y + randomBetween(-6, 6),
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed - randomBetween(10, 30),
+        life: randomBetween(2.6, 4.2),
+        maxLife: 0,
+        size,
+        flapOffset: Math.random() * Math.PI * 2,
+        rotation: angle,
+        hue: randomBetween(312, 342),
+        glow: randomBetween(20, 34),
+        sparkle: Math.random() * Math.PI * 2,
+        trail: []
+      });
+
+      state.butterflies[state.butterflies.length - 1].maxLife =
+        state.butterflies[state.butterflies.length - 1].life;
+    }
+
+    function burstHeart() {
+      const total = randomInt(18, 28);
+
+      for (let i = 0; i < total; i += 1) {
+        const start = Math.floor(state.points.length * 0.72);
+        const end = Math.floor(state.points.length * 0.98);
+        const anchor = state.points[randomInt(start, end)];
+
+        if (anchor) {
+          spawnButterfly(anchor);
+        }
+      }
+
+      state.burstGlow = 1;
+      state.hasBursted = true;
+    }
+
+    function spawnClickBurst(x, y) {
+      const total = randomInt(28, 42);
+
+      for (let i = 0; i < total; i += 1) {
+        const angle = (Math.PI * 2 * i) / total + randomBetween(-0.28, 0.28);
+        createBurstButterfly(x, y, angle, randomBetween(0.85, 1.15));
+      }
+
+      state.clickBursts.push({
+        x,
+        y,
+        life: 1,
+        radius: 0,
+        hue: randomBetween(315, 338)
+      });
+
+      state.burstGlow = Math.max(state.burstGlow, 0.9);
+    }
+
+    function updateButterflies(delta) {
+      for (let i = state.butterflies.length - 1; i >= 0; i -= 1) {
+        const butterfly = state.butterflies[i];
+        butterfly.life -= delta;
+
+        if (butterfly.life <= 0) {
+          state.butterflies.splice(i, 1);
+          continue;
+        }
+
+        butterfly.vx *= 0.992;
+        butterfly.vy += -9 * delta;
+        butterfly.x += butterfly.vx * delta;
+        butterfly.y += butterfly.vy * delta;
+        butterfly.rotation = Math.atan2(butterfly.vy, butterfly.vx);
+        butterfly.trail.push({
+          x: butterfly.x,
+          y: butterfly.y,
+          alpha: butterfly.life / butterfly.maxLife
+        });
+
+        if (butterfly.trail.length > 8) {
+          butterfly.trail.shift();
+        }
+      }
+
+      if (state.butterflies.length > 180) {
+        state.butterflies.splice(0, state.butterflies.length - 180);
+      }
+    }
+
+    function updateClickBursts(delta) {
+      for (let i = state.clickBursts.length - 1; i >= 0; i -= 1) {
+        const burst = state.clickBursts[i];
+        burst.life -= delta * 0.9;
+        burst.radius += delta * 180;
+
+        if (burst.life <= 0) {
+          state.clickBursts.splice(i, 1);
+        }
+      }
+    }
+
+    function spawnAlongProgress(delta) {
+      if (!state.points.length) {
+        return;
+      }
+
+      const drawCount = Math.max(2, Math.floor(state.progress * (state.points.length - 1)));
+      const intensity = 34;
+      state.spawnCarry += delta * intensity;
+
+      while (state.spawnCarry >= 1) {
+        state.spawnCarry -= 1;
+        const burst = Math.random() < 0.35 ? 2 : 1;
+
+        for (let i = 0; i < burst; i += 1) {
+          const offset = Math.floor(randomBetween(-16, 2));
+          const index = Math.max(1, Math.min(drawCount + offset, drawCount));
+          const anchor = state.points[index];
+
+          if (anchor) {
+            spawnButterfly(anchor);
+          }
+        }
+      }
+    }
+
+    function drawBackground(time) {
+      ctx.clearRect(0, 0, state.width, state.height);
+
+      const base = ctx.createLinearGradient(0, 0, 0, state.height);
+      base.addColorStop(0, "#060814");
+      base.addColorStop(0.45, "#090b1a");
+      base.addColorStop(1, "#02030a");
+      ctx.fillStyle = base;
+      ctx.fillRect(0, 0, state.width, state.height);
+
+      const pulse = 0.5 + Math.sin(time * 0.00055) * 0.08;
+      const gradient = ctx.createRadialGradient(
+        state.width * 0.5,
+        state.height * 0.45,
+        0,
+        state.width * 0.5,
+        state.height * 0.45,
+        state.width * 0.55
+      );
+      gradient.addColorStop(0, `rgba(255, 170, 214, ${0.08 + pulse * 0.03})`);
+      gradient.addColorStop(0.32, "rgba(255, 138, 196, 0.06)");
+      gradient.addColorStop(1, "rgba(2, 5, 12, 0)");
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, state.width, state.height);
+
+      if (state.burstGlow > 0.001) {
+        const bloom = ctx.createRadialGradient(
+          state.width * 0.5,
+          state.height * 0.5,
+          0,
+          state.width * 0.5,
+          state.height * 0.5,
+          state.width * 0.42
+        );
+        bloom.addColorStop(0, `rgba(255, 202, 226, ${state.burstGlow * 0.12})`);
+        bloom.addColorStop(0.45, `rgba(255, 168, 212, ${state.burstGlow * 0.06})`);
+        bloom.addColorStop(1, "rgba(255, 168, 212, 0)");
+        ctx.fillStyle = bloom;
+        ctx.fillRect(0, 0, state.width, state.height);
+      }
+
+      for (const burst of state.clickBursts) {
+        const glow = ctx.createRadialGradient(
+          burst.x,
+          burst.y,
+          0,
+          burst.x,
+          burst.y,
+          burst.radius * 1.8 + 40
+        );
+        glow.addColorStop(0, `hsla(${burst.hue}, 100%, 84%, ${burst.life * 0.12})`);
+        glow.addColorStop(0.45, `hsla(${burst.hue}, 100%, 78%, ${burst.life * 0.06})`);
+        glow.addColorStop(1, `hsla(${burst.hue}, 100%, 70%, 0)`);
+        ctx.fillStyle = glow;
+        ctx.fillRect(0, 0, state.width, state.height);
+      }
+
+      const sideGlow = ctx.createRadialGradient(
+        state.width * 0.22,
+        state.height * 0.28,
+        0,
+        state.width * 0.22,
+        state.height * 0.28,
+        state.width * 0.4
+      );
+      sideGlow.addColorStop(0, "rgba(162, 122, 255, 0.08)");
+      sideGlow.addColorStop(1, "rgba(162, 122, 255, 0)");
+      ctx.fillStyle = sideGlow;
+      ctx.fillRect(0, 0, state.width, state.height);
+
+      for (const mote of state.motes) {
+        const dx = Math.sin(time * 0.00025 + mote.phase) * mote.driftX;
+        const dy = Math.cos(time * 0.00018 + mote.phase) * mote.driftY;
+        const alpha = mote.alpha * (0.75 + 0.25 * Math.sin(time * 0.001 + mote.phase));
+        ctx.fillStyle = `hsla(${mote.hue}, 100%, 80%, ${alpha})`;
+        ctx.beginPath();
+        ctx.ellipse(mote.x + dx, mote.y + dy, mote.radius, mote.radius * 0.58, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      for (const star of state.stars) {
+        const twinkle = 0.55 + 0.45 * Math.sin(time * 0.0015 * star.speed + star.phase);
+        ctx.fillStyle = `rgba(255, 255, 255, ${star.alpha * twinkle})`;
+        ctx.beginPath();
+        ctx.arc(star.x, star.y, star.radius, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      const vignette = ctx.createRadialGradient(
+        state.width * 0.5,
+        state.height * 0.5,
+        state.width * 0.08,
+        state.width * 0.5,
+        state.height * 0.5,
+        state.width * 0.72
+      );
+      vignette.addColorStop(0, "rgba(0, 0, 0, 0)");
+      vignette.addColorStop(1, "rgba(0, 0, 0, 0.42)");
+      ctx.fillStyle = vignette;
+      ctx.fillRect(0, 0, state.width, state.height);
+    }
+
+    function drawHeart(time) {
+      if (state.points.length < 2) {
+        return;
+      }
+
+      const count = Math.max(2, Math.floor(state.progress * (state.points.length - 1)));
+      const visiblePoints = state.points.slice(0, count);
+
+      ctx.save();
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+
+      const lineWidth = Math.max(2.2, Math.min(state.width, state.height) * 0.0031);
+      const breath = 0.75 + 0.25 * Math.sin(time * 0.0024);
+      const burstBoost = state.burstGlow * 18;
+
+      const centerX = state.width * 0.5;
+      const centerY = state.height * 0.5;
+      const fullStroke = ctx.createLinearGradient(
+        centerX - state.width * 0.16,
+        centerY - state.height * 0.16,
+        centerX + state.width * 0.18,
+        centerY + state.height * 0.18
+      );
+      fullStroke.addColorStop(0, "rgba(255, 150, 210, 0.22)");
+      fullStroke.addColorStop(0.45, "rgba(255, 222, 245, 0.18)");
+      fullStroke.addColorStop(1, "rgba(182, 150, 255, 0.22)");
+
+      const drawStroke = ctx.createLinearGradient(
+        centerX - state.width * 0.2,
+        centerY - state.height * 0.22,
+        centerX + state.width * 0.22,
+        centerY + state.height * 0.2
+      );
+      drawStroke.addColorStop(0, "rgba(255, 118, 196, 0.95)");
+      drawStroke.addColorStop(0.38, "rgba(255, 222, 248, 0.98)");
+      drawStroke.addColorStop(0.72, "rgba(255, 182, 225, 0.98)");
+      drawStroke.addColorStop(1, "rgba(170, 148, 255, 0.96)");
+
+      const innerFill = ctx.createRadialGradient(
+        centerX,
+        centerY - state.height * 0.03,
+        0,
+        centerX,
+        centerY - state.height * 0.03,
+        Math.min(state.width, state.height) * 0.22
+      );
+      innerFill.addColorStop(0, `rgba(255, 214, 238, ${0.16 + breath * 0.03})`);
+      innerFill.addColorStop(0.45, `rgba(255, 156, 212, ${0.09 + breath * 0.02})`);
+      innerFill.addColorStop(1, "rgba(170, 140, 255, 0)");
+
+      ctx.beginPath();
+      ctx.moveTo(state.points[0].x, state.points[0].y);
+      for (let i = 1; i < state.points.length; i += 1) {
+        ctx.lineTo(state.points[i].x, state.points[i].y);
+      }
+      ctx.closePath();
+      ctx.fillStyle = innerFill;
+      ctx.shadowColor = "rgba(255, 158, 214, 0.28)";
+      ctx.shadowBlur = 52 + burstBoost;
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.moveTo(state.points[0].x, state.points[0].y);
+      for (let i = 1; i < state.points.length; i += 1) {
+        ctx.lineTo(state.points[i].x, state.points[i].y);
+      }
+      ctx.strokeStyle = fullStroke;
+      ctx.shadowColor = "rgba(255, 170, 214, 0.16)";
+      ctx.shadowBlur = 40;
+      ctx.lineWidth = lineWidth + 4;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(visiblePoints[0].x, visiblePoints[0].y);
+      for (let i = 1; i < visiblePoints.length; i += 1) {
+        ctx.lineTo(visiblePoints[i].x, visiblePoints[i].y);
+      }
+      ctx.strokeStyle = drawStroke;
+      ctx.shadowColor = "rgba(255, 214, 239, 0.95)";
+      ctx.shadowBlur = 32 + breath * 12 + burstBoost;
+      ctx.lineWidth = lineWidth + 2.6;
+      ctx.stroke();
+
+      ctx.strokeStyle = "rgba(255, 248, 252, 0.78)";
+      ctx.shadowBlur = 14 + burstBoost * 0.3;
+      ctx.lineWidth = lineWidth * 0.88;
+      ctx.stroke();
+
+      for (let i = 6; i < visiblePoints.length; i += 18) {
+        const point = visiblePoints[i];
+        const sparkle = 0.3 + 0.7 * Math.sin(time * 0.01 + i);
+        ctx.beginPath();
+        ctx.fillStyle = `rgba(255, 244, 250, ${0.16 + sparkle * 0.22})`;
+        ctx.shadowColor = "rgba(255, 198, 230, 0.8)";
+        ctx.shadowBlur = 16;
+        ctx.arc(point.x, point.y, 1.2 + sparkle * 1.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      const head = visiblePoints[visiblePoints.length - 1];
+      const shimmer = 0.65 + 0.35 * Math.sin(time * 0.02);
+      ctx.beginPath();
+      ctx.fillStyle = `rgba(255, 245, 250, ${0.84 + shimmer * 0.16})`;
+      ctx.shadowBlur = 36 + burstBoost * 0.4;
+      ctx.arc(head.x, head.y, 4.5 + shimmer * 2.1, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.fillStyle = `rgba(255, 168, 214, ${0.22 + shimmer * 0.12})`;
+      ctx.shadowBlur = 46 + burstBoost;
+      ctx.arc(head.x, head.y, 10 + shimmer * 2.8 + state.burstGlow * 5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawInteractionBursts() {
+      for (const burst of state.clickBursts) {
+        ctx.save();
+        ctx.strokeStyle = `hsla(${burst.hue}, 100%, 84%, ${burst.life * 0.22})`;
+        ctx.shadowColor = `hsla(${burst.hue}, 100%, 82%, ${burst.life * 0.55})`;
+        ctx.shadowBlur = 18;
+        ctx.lineWidth = 1.8 + burst.life * 1.6;
+        ctx.beginPath();
+        ctx.arc(burst.x, burst.y, burst.radius, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    function drawTrail(trail, hue) {
+      if (trail.length < 2) {
+        return;
+      }
+
+      ctx.save();
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+
+      for (let i = 1; i < trail.length; i += 1) {
+        const prev = trail[i - 1];
+        const curr = trail[i];
+        const alpha = (i / trail.length) * curr.alpha * 0.22;
+
+        ctx.strokeStyle = `hsla(${hue}, 100%, 78%, ${alpha})`;
+        ctx.shadowColor = `hsla(${hue}, 100%, 78%, ${alpha * 1.4})`;
+        ctx.shadowBlur = 12;
+        ctx.lineWidth = i * 0.55;
+        ctx.beginPath();
+        ctx.moveTo(prev.x, prev.y);
+        ctx.lineTo(curr.x, curr.y);
+        ctx.stroke();
+      }
+
+      ctx.restore();
+    }
+
+    function drawButterflyShape(x, y, size, flap, rotation, alpha, hue, glow) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(rotation);
+      ctx.scale(1, 0.9);
+
+      ctx.globalAlpha = alpha;
+      ctx.shadowColor = `hsla(${hue}, 100%, 78%, 0.85)`;
+      ctx.shadowBlur = glow;
+
+      const wingSpread = 0.75 + Math.sin(flap) * 0.28;
+      const wingHeight = size * (0.9 + Math.cos(flap * 2) * 0.06);
+
+      ctx.fillStyle = `hsla(${hue}, 100%, 78%, 0.92)`;
+
+      ctx.beginPath();
+      ctx.ellipse(-size * 0.48, -size * 0.18, size * 0.74 * wingSpread, wingHeight * 0.58, -0.5, 0, Math.PI * 2);
+      ctx.ellipse(-size * 0.42, size * 0.52, size * 0.48 * wingSpread, wingHeight * 0.42, 0.3, 0, Math.PI * 2);
+      ctx.ellipse(size * 0.48, -size * 0.18, size * 0.74 * wingSpread, wingHeight * 0.58, 0.5, 0, Math.PI * 2);
+      ctx.ellipse(size * 0.42, size * 0.52, size * 0.48 * wingSpread, wingHeight * 0.42, -0.3, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = "rgba(255, 250, 255, 0.95)";
+      ctx.beginPath();
+      ctx.ellipse(0, size * 0.06, size * 0.17, size * 0.68, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = "rgba(255, 225, 240, 0.85)";
+      ctx.lineWidth = Math.max(1, size * 0.08);
+      ctx.beginPath();
+      ctx.moveTo(-size * 0.05, -size * 0.58);
+      ctx.quadraticCurveTo(-size * 0.28, -size * 0.98, -size * 0.42, -size * 1.04);
+      ctx.moveTo(size * 0.05, -size * 0.58);
+      ctx.quadraticCurveTo(size * 0.28, -size * 0.98, size * 0.42, -size * 1.04);
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    function drawButterflies(time) {
+      for (const butterfly of state.butterflies) {
+        const lifeRatio = butterfly.life / butterfly.maxLife;
+        drawTrail(butterfly.trail, butterfly.hue);
+
+        const sparkleAlpha = Math.min(1, lifeRatio) * (0.25 + 0.2 * Math.sin(time * 0.01 + butterfly.sparkle));
+        ctx.save();
+        ctx.fillStyle = `rgba(255, 240, 248, ${sparkleAlpha})`;
+        ctx.shadowColor = `hsla(${butterfly.hue}, 100%, 82%, 0.9)`;
+        ctx.shadowBlur = 14;
+        ctx.beginPath();
+        ctx.arc(butterfly.x, butterfly.y, butterfly.size * 0.18, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        drawButterflyShape(
+          butterfly.x,
+          butterfly.y,
+          butterfly.size,
+          time * 0.015 + butterfly.flapOffset,
+          butterfly.rotation,
+          Math.min(1, lifeRatio * 1.25),
+          butterfly.hue,
+          butterfly.glow
+        );
+      }
+    }
+
+    function animate(timestamp) {
+      if (!state.lastTime) {
+        state.lastTime = timestamp;
+      }
+
+      const delta = Math.min((timestamp - state.lastTime) / 1000, 0.033);
+      state.lastTime = timestamp;
+
+      state.progress += delta * state.speed;
+      state.burstGlow *= 0.95;
+
+      if (state.progress > 0.86 && !state.hasBursted) {
+        burstHeart();
+      }
+
+      if (state.progress >= 1) {
+        state.progress = 0;
+        state.hasBursted = false;
+      }
+
+      spawnAlongProgress(delta);
+      updateButterflies(delta);
+      updateClickBursts(delta);
+      drawBackground(timestamp);
+      drawInteractionBursts();
+      drawHeart(timestamp);
+      drawButterflies(timestamp);
+
+      requestAnimationFrame(animate);
+    }
+
+    resize();
+    canvas.addEventListener("pointerdown", (event) => {
+      const rect = canvas.getBoundingClientRect();
+      const x = event.clientX - rect.left;
+      const y = event.clientY - rect.top;
+      spawnClickBurst(x, y);
+    });
+    window.addEventListener("resize", resize);
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>
